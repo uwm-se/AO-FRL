@@ -83,6 +83,21 @@ The observations below apply to [the public driver at b5e583b](https://github.co
 - **Stopping and selection.** The driver uses the global test set for per-round accuracy, early stopping and best-round reporting. The best observed value can be optimistic. For a new controlled comparison, match client training pools, use validation data to choose checkpoints and evaluate the selected models on an untouched test set. Label this as a new protocol.
 - **Communication.** The counters estimate selected tensor and message sizes. The AO-FRL loop counts embedding payloads and selected coordination messages. Its upload counter omits the label tensor. Report the accounting rules alongside MB values, especially for new comparisons.
 
+## Compare logs by byte budget
+
+Choose a cap before inspecting the scores. After the full launcher has produced both CSVs, run this example from the repository root. It uses a cap of one billion bytes. For a quick check without any logs, use the [offline demo](../README.md#compare-logs-at-a-common-byte-budget).
+
+```bash
+python3 examples/compare_at_budget.py \
+  --budget-bytes 1000000000 \
+  results/full_compare/aofrl_medium_sigma0.02/AO-FRL_rounds.csv \
+  results/full_compare/baselines/FedAdam_rounds.csv
+```
+
+The [script](../examples/compare_at_budget.py) requires four columns. Use strictly increasing integer values for `round` and nondecreasing integer byte counts for `cumulative_comm_bytes`. Store `accuracy` and `macro_f1` as fractions from 0 to 1.
+
+It selects the last recorded round within the cap, even if an earlier round scored higher. It reports actual logged bytes without interpolation. If no row fits, the script says so. Check [what the counters include](#evaluation-protocol), client splits, evaluation and stopping rules before comparing methods. In particular, the public AO-FRL upload counter omits label bytes.
+
 ## Inspect saved results
 
 Keep the commit, command, actual dataset partition, seed, dependency versions, hardware and `experiment.log` for each run. The launcher writes baselines under `results/full_compare/baselines/` and σ = 0.02 under `results/full_compare/aofrl_medium_sigma0.02/`.
@@ -110,7 +125,8 @@ for path in paths:
     print(path)
     for metric in ("accuracy", "macro_f1"):
         peak = max(rows, key=lambda r: float(r[metric]))
-        print(metric, round(100 * float(peak[metric]), 3), "% at round", peak["round"])
+        score = round(100 * float(peak[metric]), 3)
+        print(metric, score, "% at round", peak["round"])
     print("Last round", rows[-1]["round"], "cumulative MB",
           round(float(rows[-1]["cumulative_comm_bytes"]) / 1e6, 3))
 PY

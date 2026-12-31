@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 346" width="900" height="346" role="img" aria-labelledby="title desc">
+  <title id="title">How AO-FRL adjusts the upload targets</title>
+  <desc id="desc">Clients send vectors, labels and feedback. The server trains a classifier and returns its head and budgets. In an illustrative update, classes A, B and C have 20, 50 and 80 percent accuracy. Starting from 100 each, their upload targets change to 120, 100 and 80 examples.</desc>
+  <rect width="900" height="346" rx="18" fill="#10263c"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f6fbff">
+    <!-- Client nodes and the shared encoder -->
+    <g fill="none" stroke="#71e2ce" stroke-width="2.4">
+      <rect x="31" y="37" width="39" height="30" rx="6"/>
+      <rect x="50" y="62" width="39" height="30" rx="6" fill="#10263c"/>
+      <path d="M40 48h20M40 56h13M59 73h20M59 81h12"/>
+    </g>
+    <text x="107" y="59" font-weight="700" font-size="24">Client agents</text>
+    <text x="107" y="87" font-size="19" fill="#c0d3e5">Frozen encoder</text>
+    <!-- Uplink and periodic return path -->
+    <g text-anchor="middle" font-size="19">
+      <text x="450" y="36" fill="#86f0db">Vectors, labels and feedback</text>
+      <path d="M294 52H595" stroke="#71e2ce" stroke-width="2.6"/>
+      <path d="M607 52l-14 -7v14Z" fill="#71e2ce"/>
+      <path d="M606 77H305" stroke="#ffbe80" stroke-width="2.6"/>
+      <path d="M293 77l14 -7v14Z" fill="#ffbe80"/>
+      <text x="450" y="107" fill="#ffce9a">Classifier head and budgets</text>
+    </g>
+    <!-- Classifier -->
+    <g stroke="#ffbf82" stroke-width="1.8">
+      <path d="M644 43L677 54L644 65L677 77L644 87M644 43L677 77M644 87L677 54" fill="none"/>
+      <g fill="#ffbf82">
+        <circle cx="644" cy="43" r="5"/><circle cx="644" cy="65" r="5"/><circle cx="644" cy="87" r="5"/>
+        <circle cx="677" cy="54" r="5"/><circle cx="677" cy="77" r="5"/>
+      </g>
+    </g>
+    <text x="704" y="59" font-weight="700" font-size="24">Server agent</text>
+    <text x="704" y="87" font-size="19" fill="#c0d3e5">Trains classifier</text>
+    <path d="M30 130H870" stroke="#435a6e"/>
+    <text x="32" y="165" font-weight="700" font-size="21">One budget update</text>
+    <text x="867" y="165" text-anchor="end" font-size="18" fill="#c0d3e5">Illustration · 100 examples per class to start</text>
+    <g font-size="17" fill="#b9cde0">
+      <text x="32" y="202">Class</text>
+      <text x="215" y="202" text-anchor="end">Accuracy</text>
+      <text x="262" y="202">Next upload target</text>
+      <text x="717" y="202" text-anchor="end">Examples</text>
+      <text x="866" y="202" text-anchor="end">Change</text>
+    </g>
+    <g fill="#283f57">
+      <rect x="262" y="220" width="360" height="17" rx="4"/>
+      <rect x="262" y="260" width="360" height="17" rx="4"/>
+      <rect x="262" y="300" width="360" height="17" rx="4"/>
+    </g>
+    <!-- Three pixels per requested example. The reference line marks 100. -->
+    <rect x="262" y="220" width="360" height="17" rx="4" fill="#71e2ce"/>
+    <rect x="262" y="260" width="300" height="17" rx="4" fill="#aac3e1"/>
+    <rect x="262" y="300" width="240" height="17" rx="4" fill="#ffbf82"/>
+    <path d="M562 211V325" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 4"/>
+    <g font-size="21" font-weight="700">
+      <text x="46" y="236">A</text><text x="46" y="276">B</text><text x="46" y="316">C</text>
+      <g text-anchor="end">
+        <text x="215" y="236">20%</text><text x="215" y="276">50%</text><text x="215" y="316">80%</text>
+        <text x="717" y="236">120</text><text x="717" y="276">100</text><text x="717" y="316">80</text>
+        <text x="866" y="236" fill="#86f0db">+20</text>
+        <text x="866" y="276" fill="#c0d3e5">0</text>
+        <text x="866" y="316" fill="#ffce9a">−20</text>
+      </g>
+    </g>
+  </g>
+</svg>
