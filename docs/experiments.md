@@ -13,6 +13,29 @@ A round limit, the round of the highest score and the last round executed can al
 
 The reference rows come from separate documents. Whether the 60-round figures came from the same training trajectories would require the original logs. Use one source consistently when quoting differences. The published gap between AO-FRL at σ = 0.02 and FedAvg is 7.57 percentage points at their respective best checkpoints. Equal-round or equal-byte comparisons require additional measurements.
 
+## Compare Table II entries
+
+The [comparison script](../examples/table_ii.py) reads [Table II as CSV](table-ii.csv). It uses Python 3.8+ and the standard library. Run it from the repository root. No environment setup, downloads or training are needed for these commands.
+
+```bash
+python3 examples/table_ii.py
+python3 examples/table_ii.py --baseline FedAvg
+python3 examples/table_ii.py --sigma 0.05 --baseline FedAdam
+python3 examples/table_ii.py --check
+```
+
+Choose `--sigma` from `0`, `0.005`, `0.02` or `0.05`. The reference can be `FedAdam`, `FedAvg`, `FedProx` (μ = 1.0) or `Centralized`. The script subtracts the reference peak from the selected AO-FRL peak. A negative result means the selected AO-FRL score was lower. For example, at σ = 0.05 the accuracy gap against FedAdam is −2.64 percentage points.
+
+Each metric has its own peak round. Report the setting, reference, metric and rounds when quoting a difference. The published summary alone cannot establish statistical significance, wall-clock speedup or performance at the same byte budget.
+
+The `--check` command regenerates the [figure](assets/table-ii.svg) in memory and compares it to the committed SVG. This checks the figure against the CSV. To check the transcription itself, compare the CSV to [Table II in the paper](https://boyang.cs.uwm.edu/publication/compsac2026_AO_FRL.pdf#page=7). The value 66.127% for σ = 0.005 preserves the published precision.
+
+To export a new copy of the figure, write the SVG to a fresh file.
+
+```bash
+python3 examples/table_ii.py --svg > table-ii-copy.svg
+```
+
 ## Setup
 
 From the repository root, use a dedicated Python environment with compatible PyTorch and torchvision builds. The following commands list the main dependencies. They do not pin the original environment.

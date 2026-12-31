@@ -18,15 +18,28 @@ AO-FRL 让客户端用固定的编码器提取图像特征，上传经过裁剪�
 
 ## 论文报告了什么？
 
-研究使用 CIFAR-100、20 个客户端和 Dirichlet α = 0.3 的数据划分，最多运行 80 轮。[论文表 II](https://boyang.cs.uwm.edu/publication/compsac2026_AO_FRL.pdf#page=7) 中，AO-FRL（σ = 0.02）在第 8 轮达到最高准确率 **66.66%**，FedAdam 在第 80 轮达到 **65.85%**。两者各自的峰值相差 **0.81 个百分点**。
+![CIFAR-100 八组设置的准确率与 Macro-F1 峰值。两个指标分别取峰值，可能对应不同轮次。](assets/table-ii.svg)
+
+研究使用 CIFAR-100、20 个客户端和 Dirichlet α = 0.3 的数据划分，最多运行 80 轮。[论文表 II](https://boyang.cs.uwm.edu/publication/compsac2026_AO_FRL.pdf#page=7) 中，AO-FRL（σ = 0.02）在第 8 轮达到最高准确率 **66.66%**，FedAdam 在第 80 轮达到 **65.85%**。两者的准确率峰值相差 **0.81 个百分点**，Macro-F1 峰值相差 **0.78 个百分点**。
 
 达到峰值的轮数无法直接换算成训练耗时。表中的 1,694 MB 是该 AO-FRL 配置收敛时的通信量。要知道第 8 轮用了多少流量，还需要逐轮日志。[查看八组结果](../README.md#published-results)
 
 **复现实验前请留意反馈来源。** 论文描述的是客户端验证集反馈，公开代码使用客户端训练集的特征计算反馈。当前程序在单个进程中模拟客户端和服务器。请先核对[实验设置](experiments.md#setup)和[评测流程](experiments.md#evaluation-protocol)。
 
-## 用两条命令试试通信上限的影响
+## 在本地核算论文数据
 
-在仓库根目录运行下面的命令。用 Python 3.8 或更高版本即可，无需 GPU 或额外依赖。[示例脚本](../examples/compare_at_budget.py)使用两组虚构的日志。
+在仓库根目录运行下面的命令。Python 3.8 或更高版本即可，无需 GPU 或额外依赖。第一条从表 II 的 CSV 计算 AO-FRL（σ = 0.02）与 FedAdam 的峰值差，第二条把对照方法换成 FedAvg。
+
+```bash
+python3 examples/table_ii.py
+python3 examples/table_ii.py --baseline FedAvg
+```
+
+输出中的 `pp` 表示百分点。每个指标单独取峰值，例如集中式模型的准确率在第 24 轮最高，Macro-F1 在第 16 轮最高。脚本只读取已发表的数字，不会训练模型。[更换 σ 或检查图表](experiments.md#compare-table-ii-entries)
+
+## 通信上限相同时，能跑到哪一轮？
+
+这个[离线示例](../examples/compare_at_budget.py)使用两组虚构的逐轮日志，演示如何在相同通信上限下选取检查点。
 
 ```bash
 python3 examples/compare_at_budget.py
