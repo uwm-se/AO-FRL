@@ -1,177 +1,89 @@
-# AO-FRL: Agent-Orchestrated Federated Representation Learning
+# AO-FRL
 
-A federated learning framework that operates on the **upload channel** rather than the gradient channel: clients send privacy-protected representations of their own data — produced by a shared frozen encoder under per-record differential privacy — and a server agent dynamically allocates per-class upload budgets to address non-IID heterogeneity and long-tail fairness.
+**Agent-Orchestrated Federated Representation Learning for Non-IID Data**
 
-## Headline Results (CIFAR-100, 20 non-IID clients, Dirichlet α=0.3, 60 rounds)
+Lei Yao and Tian Zhao · IEEE COMPSAC 2026 · pp. 22–31
 
-| Method | Best Acc | Best Round | Notes |
-|---|---|---|---|
-| FedAvg | 56.60% | R60 | still climbing |
-| FedProx (μ=1.0) | 54.98% | R60 | still climbing |
-| FedAdam | 61.19% | R60 | still climbing |
-| **AO-FRL (σ=0.02)** | **66.66%** | **R8** | per-release ε≈265, δ=10⁻⁶ |
-| AO-FRL (σ=0.005) | 66.13% | R3 | total comm 1.22 GB (lower than FedAvg) |
-| AO-FRL (σ=0.05) | 63.21% | R40 | strong DP |
+[Paper](https://doi.org/10.1109/COMPSAC69091.2026.00016) · [Open PDF](https://boyang.cs.uwm.edu/publication/compsac2026_AO_FRL.pdf) · [Table II as CSV](docs/table-ii.csv) · [Offline example](#compare-logs-at-a-common-byte-budget) · [Run guide](docs/experiments.md) · [BibTeX](#citation)
 
-- **+10.06 pp over FedAvg, +11.68 pp over FedProx, +5.47 pp over FedAdam**
-- A single AO-FRL round at σ=0.02 already surpasses FedAvg's 60-round plateau
-- Per-class budget allocation lifts **bottom-10 accuracy by +11.0 pp** and the worst class from **4% to 29%**, while preserving top-10 (+1.5 pp)
-- The same hyperparameters transfer cleanly to **CIFAR-10** and **SVHN**
+**Which examples should clients upload when some classes are harder to learn?** AO-FRL uses a frozen image encoder on each client. Clients share clipped feature vectors with their labels. A server trains a classifier and adjusts how many examples to request per class using client feedback.
 
-## Method
+On CIFAR-100, AO-FRL with σ = 0.02 reached **66.66% accuracy at round 8**. In the same paper, FedAdam reached **65.85% at round 80**. Each number is the best accuracy for that method. Table II reports communication at convergence separately. These checkpoints do not establish a tenfold speedup.
 
-### Architecture
+**Before replicating.** The paper describes validation feedback. The linked public driver uses client training embeddings for feedback. See [protocol differences](docs/experiments.md#evaluation-protocol) before treating a new run as a reproduction.
 
-- **Encoder** (frozen, shared): ImageNet-pretrained ResNet-18 → 512-dim embedding
-- **Server-side classifier** (trained): two-layer MLP head, `Linear(512, 256) → LayerNorm → ReLU → Dropout(0.2) → Linear(256, 100)`
-- Clients perform **no local model training** — only encoder forward + DP transformation per round
+## Compare logs at a common byte budget
 
-LayerNorm (instead of BatchNorm) is used in the head: it is trained on DP-noised embeddings (`||z|| ≈ √(1+σ²·d)`) but evaluated on clean unit-norm test embeddings. BatchNorm would capture the noisy training distribution in its running stats and corrupt clean inference.
-
-### Client-side DP pipeline
-
-Each round, every active client transforms its local data into uploadable embeddings via:
-
-1. **Encoder**: image (224×224×3) → 512-dim raw embedding
-2. **L2 normalize + clip** at bound `clip_C` (default 1.0): bounds per-record sensitivity so the Gaussian mechanism's (ε, δ) guarantee holds
-3. **Gaussian noise**: `z ← z + N(0, σ²·I)` calibrated to a target (ε, δ) per release
-
-Empirically, this pipeline holds reconstruction PSNR (decoder-based adversary trained on a public auxiliary holdout) at **11.80 dB median at σ=0.02** on the CIFAR-100 test set — well below the visual-recognition threshold. An ablation isolates the encoder mapping itself as the dominant single-release privacy mechanism (Δ vs no L2 normalize ≈ 0 dB).
-
-### Server agent
-
-Coordinates clients via in-process A2A messaging and runs three responsibilities each round:
-
-- **Aggregation**: receives per-client noisy embeddings + label histograms; appends to a flat per-sample replay buffer with FIFO truncation at `replay_max` (default 500K samples).
-- **Head training**: trains the MLPHead via `WeightedRandomSampler` over the replay buffer with weights `0.995^age` (floored at 0.3), so independent DP noise from different rounds averages out across replays. Adam (default) or SGD+momentum, with per-round LR decay (`server_lr_decay`, default 0.98).
-- **Per-class upload-budget orchestration**: computes per-class label gaps against a uniform target distribution and assigns each client a per-class upload budget for the next round, redistributing communication toward classes the model finds harder to learn (two-phase greedy allocation + deficit redistribution; see `utils.allocate_budgets`).
-
-## Installation
+Which checkpoint can each method reach under the same byte limit? Try the [offline example](examples/compare_at_budget.py) with Python 3.8+ and no extra packages.
 
 ```bash
-pip install torch torchvision scikit-learn matplotlib numpy
+python3 examples/compare_at_budget.py
 ```
 
-CIFAR-100 / CIFAR-10 / SVHN auto-download to `data/` on first run.
-
-## Reproducing the Main Experiments
-
-### 1. Train the reconstruction decoder (used for PSNR privacy evaluation)
+At 1,000,000 bytes, synthetic run A fits through round 2 and B through round 1. Both logs are invented for this example. To analyze real logs, supply paths to per-round CSVs from your runs.
 
 ```bash
-python train_autoencoder.py --freeze_encoder --epochs 30 \
-    --decoder_out models/decoder_frozen_enc.pt
+python3 examples/compare_at_budget.py --budget-bytes 1000000000 path/to/a_rounds.csv path/to/b_rounds.csv
 ```
 
-The trained weights are also tracked in this repo (`models/decoder_frozen_enc.pt`) so the privacy evaluation can run without retraining.
+Required columns are `round`, `cumulative_comm_bytes`, `accuracy` and `macro_f1`. Use integer byte counts and metric fractions from 0 to 1. The script selects the last logged round within the cap, even when an earlier score is higher. It displays actual bytes used and never interpolates. Decide on the cap before looking at results. Compare runs only after checking byte accounting, data splits, evaluation and stopping rules. See the [protocol notes](docs/experiments.md#evaluation-protocol). Table II alone cannot supply this comparison.
 
-### 2. Run the 60-round federated baselines + AO-FRL
+## Published results
 
-```bash
-# 8-method comparison: Centralized + FedAvg + FedProx + FedAdam + AO-FRL × 4σ (0, 0.005, 0.02, 0.05)
-bash run_full_comparison.sh
+[Table II](https://boyang.cs.uwm.edu/publication/compsac2026_AO_FRL.pdf#page=7) · CIFAR-100 · 20 clients · Dirichlet α = 0.3 · up to 80 communication rounds.
 
-# Or just one AO-FRL operating point
-python run_experiment.py \
-    --rounds 60 --n_clients 20 --alpha 0.3 \
-    --sigma 0.02 --upload_budget 500 \
-    --early_stop_patience 10 \
-    --methods ao-frl
+| Method | Best accuracy | Round of best accuracy | Communication at convergence |
+|:---|---:|---:|---:|
+| Centralized | 67.25% | 24 | 0 MB |
+| AO-FRL, σ = 0 | 66.08% | 2 | 1,132 MB |
+| AO-FRL, σ = 0.005 | 66.13% | 3 | 1,223 MB |
+| **AO-FRL, σ = 0.02** | **66.66%** | **8** | **1,694 MB** |
+| AO-FRL, σ = 0.05 | 63.21% | 40 | 4,684 MB |
+| FedAdam | 65.85% | 80 | 2,017 MB |
+| FedAvg | 59.09% | 80 | 2,017 MB |
+| FedProx, μ = 1.0 | 57.99% | 80 | 2,017 MB |
+
+The table transcribes the paper. The [CSV](docs/table-ii.csv) also gives the best macro-F1 and its round. The centralized reference uses a mapped round axis. See [how to compare runs](docs/experiments.md#reading-the-results) for the earlier 60-round figures, evaluation choices and limits of the comparison.
+
+## How the server allocates uploads
+
+Suppose three classes start with a target of 100 examples each. What changes after clients report per-class accuracy?
+
+| Illustrative class | Feedback accuracy | Initial target | Updated target |
+|:---|---:|---:|---:|
+| A | 20% | 100 | 120 |
+| B | 50% | 100 | 100 |
+| C | 80% | 100 | 80 |
+
+In this toy example, the server shifts 20 requests from C to A. With `--feedback_alpha 1`, the weight for each class is `1 + (1 - accuracy)`. The server divides each weight by the mean weight, scales by the base target and rounds. Actual uploads depend on how many examples clients have. See [the target and allocation functions](utils.py) and [the server](agents/server_agent.py).
+
+## Run a comparison
+
+1. [Set up the environment and select a run](docs/experiments.md#setup). The full experiment downloads data and pretrained weights.
+2. Inspect [the 80-round launcher](run_full_comparison.sh) and [the Python driver](run_experiment.py). The driver simulates client and server roles in one process.
+3. [Check the evaluation protocol](docs/experiments.md#evaluation-protocol) before using the results as a baseline. The current public implementation and paper describe different sources of client feedback.
+
+For noise and reconstruction experiments, see [the privacy evaluation notes](docs/experiments.md#noise-and-reconstruction). A reconstruction score describes the specific evaluation used. Repeated uploads require separate privacy accounting.
+
+## Citation
+
+If you build on the method or published results, cite the conference paper. For code reuse, also record the commit, settings and dataset partition.
+
+```bibtex
+@inproceedings{Yao2026AOFRL,
+  author = {Yao, Lei and Zhao, Tian},
+  title = {{Agent-Orchestrated Federated Representation Learning for Non-IID Data}},
+  booktitle = {2026 IEEE 50th Annual Computers, Software, and Applications Conference (COMPSAC)},
+  year = {2026},
+  pages = {22--31},
+  publisher = {IEEE},
+  doi = {10.1109/COMPSAC69091.2026.00016},
+  url = {https://doi.org/10.1109/COMPSAC69091.2026.00016}
+}
 ```
 
-### 3. Run the σ sweep for AO-FRL
-
-```bash
-bash run_dp_sweep.sh
-```
-
-### 4. Cross-dataset transfer
-
-```bash
-python run_experiment.py --dataset cifar10 --methods ao-frl ...
-python run_experiment.py --dataset svhn    --methods ao-frl ...
-python plot_dataset_compare.py
-```
-
-### 5. Encoder fine-tuning ablation (Scheme A / Scheme B)
-
-```bash
-python train_encoder_supervised.py --epochs 30   # Scheme A: CE + L2 anchor
-python train_encoder_supcon.py     --epochs 30   # Scheme B: SupCon
-# Then run AO-FRL with --encoder_weights pointing at each, and compare
-python plot_encoder_compare60.py
-```
-
-### 6. PSNR privacy evaluation
-
-```bash
-python eval_psnr_sweep.py            # 3 encoders × 3 σ + clean reference
-python eval_normalize_ablation.py    # isolates L2-normalize contribution (≈ 0 dB)
-```
-
-## Key CLI Parameters
-
-| Parameter | Description | Default |
-|---|---|---|
-| `--dataset` | `cifar100` / `cifar10` / `svhn` | `cifar100` |
-| `--rounds` | Federated rounds (with early stopping) | 60 |
-| `--n_clients` | Number of clients | 20 |
-| `--alpha` | Dirichlet concentration (lower = more non-IID) | 0.3 |
-| `--sigma` | DP Gaussian noise scale | 0.02 |
-| `--clip_C` | L2 clip bound for per-record sensitivity | 1.0 |
-| `--upload_budget` | Per-client per-class baseline budget | 500 |
-| `--clients_per_round` | Partial participation cohort size (0 = full) | 0 |
-| `--replay_max` | Server replay buffer capacity | 500000 |
-| `--replay_decay` | Per-round age-decay for sampling weights | 0.995 |
-| `--server_lr_decay` | Per-round LR decay | 0.98 |
-| `--early_stop_patience` | Rounds without improvement before stopping | 10 |
-| `--methods` | Subset of `{centralized, fedavg, fedprox, fedadam, ao-frl}` | all |
-
-Trust the argparse block in `run_experiment.py` over this table for the exact set of flags.
-
-## Project Structure
-
-```
-.
-├── agents/
-│   ├── client_agent.py         # ClientAgent (full-encoder path; agents/ exercise: run_test_10classes.py)
-│   ├── server_agent.py         # ServerAgent + MLPHead (shared by all paths)
-│   └── evaluator_agent.py      # EvaluatorAgent
-├── a2a/                        # In-process agent-to-agent audit log
-├── models/
-│   ├── decoder.py              # Reconstruction decoder (for PSNR privacy eval)
-│   └── decoder_frozen_enc.pt   # Trained decoder weights (frozen encoder)
-├── run_experiment.py           # Primary driver (precomputed-embedding path)
-├── train_autoencoder.py        # Decoder training
-├── train_encoder_supervised.py # Scheme A encoder fine-tune (CE + L2 anchor)
-├── train_encoder_supcon.py     # Scheme B encoder fine-tune (SupCon)
-├── eval_psnr_sweep.py          # PSNR privacy evaluation across encoders × σ
-├── eval_normalize_ablation.py  # L2-normalize vs encoder isolation
-├── probe_encoder_norms.py      # Embedding magnitude diagnostic
-├── analyze_bottom_classes.py   # Bottom-10 / top-10 class + partition analysis
-├── plot_*.py                   # Figures
-├── run_full_comparison.sh      # 8-method baseline orchestrator (4 baselines + 4 σ AO-FRL)
-├── run_dp_sweep.sh             # σ sweep orchestrator
-└── CLAUDE.md                   # Project notes for Claude Code
-```
-
-### Outputs
-
-Per-method round CSVs (`FedAvg_rounds.csv`, `AO-FRL_rounds.csv`, `Centralized_rounds.csv`, …) plus `final_summary.json` are written to `results/` (or a `--out_dir` you specify). Per-class accuracy matrices are saved as `*_per_class.npy`. The A2A audit log is at `results/a2a_communication.json`.
+[Machine-readable citation](CITATION.cff) · [Earlier README and software citation](https://github.com/uwm-se/AO-FRL/blob/b5e583b5243be81f55a51957ffa8bde4163ec118/README.md)
 
 ## License
 
 This project is released for academic research purposes.
-
-## Citation
-
-If you use this code or its findings, please cite:
-
-```bibtex
-@misc{aofrl2026,
-  title  = {AO-FRL: Agent-Orchestrated Federated Representation Learning with Per-Record Differential Privacy},
-  author = {Lei Yao},
-  year   = {2026},
-  howpublished = {\url{https://github.com/uwm-se/AO-FRL}}
-}
-```

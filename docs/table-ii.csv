@@ -1,0 +1,9 @@
+method,sigma,fedprox_mu,best_accuracy_pct,accuracy_round,best_macro_f1_pct,f1_round,comm_at_convergence_mb
+Centralized,,,67.25,24,67.33,16,0
+AO-FRL,0,,66.08,2,66.14,3,1132
+AO-FRL,0.005,,66.13,3,66.127,3,1223
+AO-FRL,0.02,,66.66,8,66.44,8,1694
+AO-FRL,0.05,,63.21,40,62.88,40,4684
+FedAdam,,,65.85,80,65.66,80,2017
+FedAvg,,,59.09,80,58.58,80,2017
+FedProx,,1.0,57.99,80,57.39,80,2017

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "For the method or published results, please cite the conference paper. For software reuse, also record the commit and run configuration."
+type: software
+title: AO-FRL
+authors:
+  - family-names: Yao
+    given-names: Lei
+repository-code: https://github.com/uwm-se/AO-FRL
+preferred-citation:
+  type: conference-paper
+  title: Agent-Orchestrated Federated Representation Learning for Non-IID Data
+  authors:
+    - family-names: Yao
+      given-names: Lei
+    - family-names: Zhao
+      given-names: Tian
+  collection-title: 2026 IEEE 50th Annual Computers, Software, and Applications Conference (COMPSAC)
+  conference:
+    name: IEEE COMPSAC 2026
+  year: 2026
+  start: 22
+  end: 31
+  publisher:
+    name: IEEE
+  doi: 10.1109/COMPSAC69091.2026.00016
+  url: https://doi.org/10.1109/COMPSAC69091.2026.00016
